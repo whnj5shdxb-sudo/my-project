@@ -1,8 +1,11 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
+const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:'
+const baseURL = isFileProtocol ? 'http://127.0.0.1:5001/api' : '/api'
+
 const http = axios.create({
-  baseURL: '/api',
+  baseURL,
   timeout: 15000
 })
 

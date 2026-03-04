@@ -1,35 +1,55 @@
 {
   "name": "cartier-miller",
   "version": "1.0.0",
-  "description": "1. 进入前端目录并安装依赖\r    ```\r    cd frontend\r    npm install\r    ```\r 2. 启动开发服务器\r    ```\r    npm run dev\r    ```\r    访问 http://localhost:5173\r 3. 页面与功能\r    - 登录/注册：使用 Element Plus 表单校验与状态反馈\r    - 账号导入：访问 /accounts/import 页面，上传 CSV，第一列为手机号",
+  "description": "Cartier&Miller Desktop App",
   "main": "main.js",
-  "directories": {
-    "doc": "docs"
-  },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "electron:dev": "concurrently \"npm run dev --prefix frontend\" \"wait-on http://localhost:5173 && electron .\"",
-    "electron:build": "npm run build --prefix frontend && electron-builder"
+    "build:backend": "powershell -ExecutionPolicy Bypass -File .\\scripts\\build_backend.ps1",
+    "electron:build": "npm run build:backend && npm run build --prefix frontend && electron-builder"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
-  "build": {
+    "build": {
     "appId": "com.cartiermiller.app",
     "productName": "Cartier&Miller",
     "directories": {
       "output": "dist_desktop"
     },
+    "asarUnpack": [
+      "app/**",
+      "backend-dist/**",
+      "run.py",
+      "config.py",
+      "instance/**"
+    ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
+        "nsis",
         "portable"
       ]
     },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Cartier&Miller"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
+    },
     "files": [
       "main.js",
+      "preload.js",
       "frontend/dist/**/*",
       "app/**/*",
+      "backend-dist/**",
       "run.py",
       "config.py",
       "instance/**/*"
@@ -40,5 +60,8 @@
     "electron": "^40.6.1",
     "electron-builder": "^26.8.1",
     "wait-on": "^9.0.4"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
   }
 }

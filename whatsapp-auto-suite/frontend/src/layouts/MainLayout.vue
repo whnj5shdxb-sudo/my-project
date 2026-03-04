@@ -1,7 +1,7 @@
 ﻿<template>
   <el-container class="layout-container">
     <el-aside width="200px" v-show="showAside">
-      <el-menu :default-active="$route.path" mode="vertical" router background-color="#545c64" text-color="#fff" active-text-color="#ffd04b" :default-openeds="['1', '2', '3']">
+      <el-menu :default-active="$route.path" mode="vertical" router :default-openeds="['1', '2', '3']">
         <!-- Resource Hall -->
         <el-sub-menu index="1">
           <template #title>
@@ -82,12 +82,6 @@
           </el-button>
         </div>
         <div class="header-right">
-          <el-tooltip content="切换主题" placement="bottom">
-            <el-button link class="icon-btn" @click="toggleTheme">
-              <Icon :icon="isDark ? 'mdi:weather-night' : 'mdi:weather-sunny'" width="20" />
-            </el-button>
-          </el-tooltip>
-          
           <el-dropdown trigger="click">
             <div class="user-profile">
               <el-avatar :size="32" class="user-avatar">A</el-avatar>
@@ -98,6 +92,12 @@
               <el-dropdown-menu>
                 <el-dropdown-item>
                   <Icon icon="mdi:account" style="margin-right: 8px" />个人中心
+                </el-dropdown-item>
+                <el-dropdown-item @click="checkUpdate">
+                  <Icon icon="mdi:update" style="margin-right: 8px" />检查更新
+                </el-dropdown-item>
+                <el-dropdown-item v-if="hasDownloadedUpdate" @click="installUpdate">
+                  <Icon icon="mdi:download" style="margin-right: 8px" />安装更新并重启
                 </el-dropdown-item>
                 <el-dropdown-item divided @click="logout">
                   <Icon icon="mdi:logout" style="margin-right: 8px" />退出登录
@@ -141,12 +141,12 @@ export default {
   components: { Icon },
   data() {
     return {
-      currentUser: 'admin@local',
-      isDark: false,
+      currentUser: 'admin',
       showAside: true,
       activeTab: '',
       visitedViews: [],
       cachedViews: [],
+      hasDownloadedUpdate: false,
       menuTitles: {
         '/accounts/import': '账号库',
         '/staging': '暂存池',
@@ -173,9 +173,22 @@ export default {
     }
   },
   mounted() {
-    const theme = localStorage.getItem('theme') || 'light'
-    this.isDark = theme === 'dark'
-    document.documentElement.setAttribute('data-theme', theme)
+    const username = localStorage.getItem('username')
+    const email = localStorage.getItem('user_email')
+    this.currentUser = email || username || 'admin'
+    if (window.cm?.onUpdaterStatus) {
+      window.cm.onUpdaterStatus((payload) => {
+        if (!payload || !payload.type) return
+        if (payload.type === 'update-downloaded') {
+          this.hasDownloadedUpdate = true
+          this.$message.success('发现新版本，已下载完成')
+        } else if (payload.type === 'update-available') {
+          this.$message.info('发现新版本，开始下载')
+        } else if (payload.type === 'error') {
+          this.$message.error(payload.message || '更新检查失败')
+        }
+      })
+    }
   },
   methods: {
     addView(route) {
@@ -214,17 +227,30 @@ export default {
       this.visitedViews = this.visitedViews.filter(v => v.path !== targetPath)
       this.$router.push(activePath)
     },
-    toggleTheme() {
-      this.isDark = !this.isDark
-      const theme = this.isDark ? 'dark' : 'light'
-      document.documentElement.setAttribute('data-theme', theme)
-      localStorage.setItem('theme', theme)
-    },
     toggleAside() {
       this.showAside = !this.showAside
     },
+    async checkUpdate() {
+      if (!window.cm?.checkForUpdates) {
+        this.$message.warning('当前环境不支持自动更新')
+        return
+      }
+      const res = await window.cm.checkForUpdates()
+      if (res && res.ok) {
+        this.$message.info('已开始检查更新')
+      } else {
+        this.$message.warning((res && res.message) || '更新检查不可用')
+      }
+    },
+    async installUpdate() {
+      if (window.cm?.quitAndInstallUpdate) {
+        await window.cm.quitAndInstallUpdate()
+      }
+    },
     logout() {
       localStorage.removeItem('token')
+      localStorage.removeItem('username')
+      localStorage.removeItem('user_email')
       this.$router.push('/login')
     }
   }
@@ -236,19 +262,20 @@ export default {
   min-height: 100vh;
 }
 .el-aside {
-  background-color: #545c64;
-  color: #fff;
+  background-color: var(--el-bg-color);
+  color: var(--el-text-color-primary);
   transition: width 0.3s;
 }
 
 .main-header {
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0,21,41,.08);
+  background: var(--el-bg-color);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
   height: 60px;
+  border-bottom: 1px solid var(--el-border-color);
 }
 
 .header-left {
@@ -257,14 +284,14 @@ export default {
 }
 
 .toggle-btn {
-  color: #545c64;
+  color: var(--el-text-color-primary);
   font-size: 20px;
   padding: 8px;
 }
 
 .toggle-btn:hover {
   color: var(--el-color-primary);
-  background: rgba(0,0,0,0.025);
+  background: rgba(0, 0, 0, 0.03);
 }
 
 .header-right {
@@ -274,7 +301,7 @@ export default {
 }
 
 .icon-btn {
-  color: #545c64;
+  color: var(--el-text-color-primary);
   padding: 8px;
 }
 
@@ -292,7 +319,7 @@ export default {
 }
 
 .user-profile:hover {
-  background: rgba(0,0,0,0.025);
+  background: rgba(0, 0, 0, 0.03);
 }
 
 .user-avatar {
@@ -302,14 +329,14 @@ export default {
 
 .username {
   font-size: 14px;
-  color: #333;
+  color: var(--el-text-color-primary);
   margin-right: 4px;
 }
 
 .nav-tabs-bar {
-  background: #fff;
+  background: var(--el-bg-color);
   padding: 6px 16px 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--el-border-color);
 }
 :deep(.el-tabs--card > .el-tabs__header) {
   border-bottom: none;

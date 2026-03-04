@@ -1,18 +1,16 @@
 <template>
   <div id="app">
     <LoadingSpinner :loading="isLoading" :loading-text="loadingText" />
-    <MainLayout />
+    <router-view />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import MainLayout from '@/layouts/MainLayout.vue'
 
 const isLoading = ref(false)
-const loadingText = ref('加载中...')
+const loadingText = ref('Loading...')
 
 const onHttpStart = () => (isLoading.value = true)
 const onHttpEnd = () => (isLoading.value = false)
@@ -35,3 +33,4 @@ onBeforeUnmount(() => {
   flex-direction: column;
 }
 </style>
+

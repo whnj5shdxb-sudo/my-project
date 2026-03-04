@@ -2,6 +2,11 @@
 __pycache__/
 *.py[cod]
 *.so
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
 
 # Virtual environments
 .venv/
@@ -17,6 +22,8 @@ whatsapp-auto-suite/frontend/node_modules/
 dist/
 frontend/dist/
 *.log
+dist_desktop/
+win-unpacked/
 
 # Editor/OS
 .vscode/

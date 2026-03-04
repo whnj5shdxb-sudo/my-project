@@ -3,29 +3,39 @@
     <div class="login-box">
       <h2>{{ t.title }}</h2>
 
-      <form @submit.prevent="handleLogin">
-        <div class="form-group">
-          <input
-            v-model="form.username"
-            :placeholder="t.usernamePh"
-            required
-          />
-        </div>
+      <div class="mode-switch">
+        <button :class="{ active: mode === 'password' }" @click="mode = 'password'">{{ t.passwordMode }}</button>
+        <button :class="{ active: mode === 'email' }" @click="mode = 'email'">{{ t.emailMode }}</button>
+      </div>
 
+      <form v-if="mode === 'password'" @submit.prevent="handlePasswordLogin">
         <div class="form-group">
-          <input
-            v-model="form.password"
-            type="password"
-            :placeholder="t.passwordPh"
-            required
-          />
+          <input v-model="passwordForm.username" :placeholder="t.usernamePh" required />
         </div>
-
-        <button type="submit" :disabled="loading">
-          {{ loading ? t.signingIn : t.signIn }}
-        </button>
+        <div class="form-group">
+          <input v-model="passwordForm.password" type="password" :placeholder="t.passwordPh" required />
+        </div>
+        <button type="submit" :disabled="loading">{{ loading ? t.signingIn : t.signIn }}</button>
       </form>
 
+      <form v-else @submit.prevent="handleEmailLogin">
+        <div class="form-group">
+          <input v-model="emailForm.email" type="email" :placeholder="t.emailPh" required />
+        </div>
+        <div class="form-row">
+          <input v-model="emailForm.code" :placeholder="t.codePh" required />
+          <button class="code-btn" type="button" :disabled="codeLoading || countdown > 0" @click="sendLoginCode">
+            {{ countdown > 0 ? `${countdown}s` : t.sendCode }}
+          </button>
+        </div>
+        <button type="submit" :disabled="loading">{{ loading ? t.signingIn : t.signIn }}</button>
+      </form>
+
+      <div class="links">
+        <a @click.prevent="router.push('/forgot-password')" href="#">{{ t.forgot }}</a>
+        <span class="divider">|</span>
+        <a @click.prevent="router.push('/license')" href="#">{{ t.activateLicense }}</a>
+      </div>
     </div>
   </div>
 </template>
@@ -33,70 +43,133 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { login } from '@/api/auth'
+import { login, emailLogin, requestEmailCode } from '@/api/auth'
 
 const lang = ref<string>(localStorage.getItem('lang') || 'zh')
-
-const onLangChange = () => (lang.value = localStorage.getItem('lang') || 'zh')
-window.addEventListener('langchange', onLangChange)
-window.addEventListener('storage', onLangChange)
-
-onMounted(() => {
-  lang.value = localStorage.getItem('lang') || 'zh'
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('langchange', onLangChange)
-  window.removeEventListener('storage', onLangChange)
-})
+const router = useRouter()
+const loading = ref(false)
+const codeLoading = ref(false)
+const countdown = ref(0)
+const mode = ref<'password' | 'email'>('password')
+let timer: number | null = null
 
 const zh = {
-  title: '用户登录',
-  usernamePh: '用户名',
+  title: '登录',
+  passwordMode: '密码登录',
+  emailMode: '邮箱验证码',
+  usernamePh: '用户名或邮箱',
   passwordPh: '密码',
+  emailPh: '邮箱',
+  codePh: '验证码',
+  sendCode: '发送验证码',
   signIn: '登录',
   signingIn: '登录中...',
-  register: '注册账号',
   forgot: '忘记密码',
+  activateLicense: '激活许可证',
+  loginFailed: '登录失败，请检查信息。',
+  codeSent: '验证码已发送',
 }
+
 const en = {
   title: 'Sign In',
-  usernamePh: 'Username',
+  passwordMode: 'Password',
+  emailMode: 'Email Code',
+  usernamePh: 'Username or email',
   passwordPh: 'Password',
+  emailPh: 'Email',
+  codePh: 'Verification code',
+  sendCode: 'Send code',
   signIn: 'Sign In',
   signingIn: 'Signing in...',
-  register: 'Create Account',
-  forgot: 'Forgot Password',
+  forgot: 'Forgot password',
+  activateLicense: 'Activate license',
+  loginFailed: 'Login failed. Please check your credentials.',
+  codeSent: 'Code sent',
 }
+
 const t = computed(() => (lang.value === 'en' ? en : zh))
 
-const form = ref({
-  username: '',
-  password: '',
-})
+const passwordForm = ref({ username: '', password: '' })
+const emailForm = ref({ email: '', code: '' })
 
-const loading = ref(false)
-const router = useRouter()
+const persistLogin = (res: any) => {
+  localStorage.setItem('token', res.token)
+  if (res.user?.username) localStorage.setItem('username', res.user.username)
+  if (res.user?.email) localStorage.setItem('user_email', res.user.email)
+}
 
-const handleLogin = async () => {
-  if (!form.value.username || !form.value.password) return
+const startCountdown = () => {
+  countdown.value = 60
+  if (timer) window.clearInterval(timer)
+  timer = window.setInterval(() => {
+    countdown.value -= 1
+    if (countdown.value <= 0 && timer) {
+      window.clearInterval(timer)
+      timer = null
+    }
+  }, 1000)
+}
 
+const sendLoginCode = async () => {
+  if (!emailForm.value.email) return
+  codeLoading.value = true
+  try {
+    const res = await requestEmailCode({ email: emailForm.value.email, purpose: 'login' })
+    if (res.preview_code) {
+      alert(`${t.value.codeSent}: ${res.preview_code}`)
+    } else {
+      alert(t.value.codeSent)
+    }
+    startCountdown()
+  } catch (err: any) {
+    alert(err?.response?.data?.error || t.value.loginFailed)
+  } finally {
+    codeLoading.value = false
+  }
+}
+
+const handlePasswordLogin = async () => {
   loading.value = true
   try {
-    const res = await login(form.value)
-    localStorage.setItem('token', res.token)
+    const res = await login(passwordForm.value)
+    persistLogin(res)
     const url = new URL(window.location.href)
     const redirect = url.searchParams.get('redirect') || '/accounts/import'
     router.push(redirect)
   } catch (err: any) {
-    const msg =
-      lang.value === 'en'
-        ? 'Login failed, please check your credentials.'
-        : '登录失败，请检查用户名和密码。'
-    alert(msg)
+    alert(err?.response?.data?.error || t.value.loginFailed)
   } finally {
     loading.value = false
   }
 }
+
+const handleEmailLogin = async () => {
+  loading.value = true
+  try {
+    const res = await emailLogin(emailForm.value)
+    persistLogin(res)
+    const url = new URL(window.location.href)
+    const redirect = url.searchParams.get('redirect') || '/accounts/import'
+    router.push(redirect)
+  } catch (err: any) {
+    alert(err?.response?.data?.error || t.value.loginFailed)
+  } finally {
+    loading.value = false
+  }
+}
+
+const onLangChange = () => (lang.value = localStorage.getItem('lang') || 'zh')
+
+onMounted(() => {
+  window.addEventListener('langchange', onLangChange)
+  window.addEventListener('storage', onLangChange)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('langchange', onLangChange)
+  window.removeEventListener('storage', onLangChange)
+  if (timer) window.clearInterval(timer)
+})
 </script>
 
 <style scoped>
@@ -113,37 +186,60 @@ const handleLogin = async () => {
   border-radius: 12px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
   width: 100%;
-  max-width: 360px;
+  max-width: 420px;
 }
 .login-box h2 {
   text-align: center;
-  margin-bottom: 2rem;
-  font-weight: 600;
+  margin-bottom: 1.25rem;
+  font-weight: 700;
   color: #111111;
 }
-.form-group {
-  margin-bottom: 1.25rem;
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 1rem;
 }
-.form-group input {
+.mode-switch button {
+  padding: 0.7rem;
+  background: #f2f2f2;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  color: #111111;
+  cursor: pointer;
+}
+.mode-switch button.active {
+  background: #111111;
+  color: #ffffff;
+}
+.form-group {
+  margin-bottom: 1rem;
+}
+.form-group input,
+.form-row input {
   width: 100%;
-  padding: 1rem;
+  padding: 0.9rem;
   border: 1px solid #e5e5e5;
   border-radius: 10px;
   box-sizing: border-box;
-  font-size: 15px;
+  font-size: 14px;
   background: #fafafa;
-  color: #111111;
-  transition: border-color 0.2s;
 }
-.form-group input:focus {
-  outline: none;
-  border-color: #000000;
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 132px;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+.code-btn {
+  margin: 0;
+  padding: 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #d0d0d0;
   background: #ffffff;
+  color: #111111;
 }
-.form-group input::placeholder {
-  color: #999999;
-}
-button {
+button[type='submit'] {
   width: 100%;
   padding: 1rem;
   background: #000000;
@@ -153,34 +249,21 @@ button {
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
-  margin-top: 1rem;
-  transition: transform 0.1s, background-color 0.2s;
-}
-button:hover:not(:disabled) {
-  background: #222222;
-}
-button:active:not(:disabled) {
-  transform: scale(0.98);
+  margin-top: 0.25rem;
 }
 button:disabled {
-  background: #e5e5e5;
-  color: #999999;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 .links {
   text-align: center;
-  margin-top: 1.5rem;
+  margin-top: 1rem;
 }
 .links a {
-  color: #000000;
-  text-decoration: none;
-  font-weight: 500;
-}
-.links a:hover {
-  text-decoration: underline;
+  color: #000;
 }
 .divider {
   margin: 0 0.5rem;
-  color: #e5e5e5;
+  color: #ddd;
 }
 </style>

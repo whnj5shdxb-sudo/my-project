@@ -1,7 +1,10 @@
 import axios from 'axios'
 
+const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:'
+const baseURL = isFileProtocol ? 'http://127.0.0.1:5001/api' : '/api'
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL,
   timeout: 15000
 })
 

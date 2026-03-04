@@ -88,3 +88,21 @@ docker-compose exec backend flask db upgrade
 - 生产级配置（Nginx反向代理）
 - RESTful API设计
 - 响应式前端界面
+
+## Domain Config (hkd.llc)
+
+Current project defaults are configured for `hkd.llc`:
+
+- `PUBLIC_DOMAIN=hkd.llc`
+- `CORS_ORIGINS` includes `hkd.llc` and `www.hkd.llc`
+- `CM_UPDATE_URL=https://hkd.llc/updates/win`
+- `nginx/nginx.conf` and `nginx/nginx-ssl.conf` use `server_name hkd.llc www.hkd.llc`
+
+Deployment notes:
+
+1. Point DNS `A` records for `hkd.llc` and `www.hkd.llc` to your server IP.
+2. Issue SSL certs for both hosts (Let's Encrypt).
+3. Ensure cert files exist at:
+   - `/etc/letsencrypt/live/hkd.llc/fullchain.pem`
+   - `/etc/letsencrypt/live/hkd.llc/privkey.pem`
+4. Reload Nginx after deployment.

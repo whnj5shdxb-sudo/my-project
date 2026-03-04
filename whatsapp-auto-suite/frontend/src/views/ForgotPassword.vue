@@ -1,30 +1,92 @@
-<template>
+﻿<template>
   <div class="fp-container">
-    <el-card class="fp-box" shadow="always">
-      <div class="header">
-        <el-icon size="40" color="#409eff"><Lock /></el-icon>
-        <h2>找回密码</h2>
+    <div class="fp-box">
+      <h2>重置密码</h2>
+      <p class="hint">通过邮箱验证码重置登录密码</p>
+
+      <div class="form-group">
+        <input v-model="form.email" type="email" placeholder="邮箱" />
       </div>
 
-      <div class="content">
-        <p>为了保障账户安全，系统暂不提供自助找回功能。</p>
-        <p>请联系技术支持或管理员进行人工重置。</p>
-
-        <div class="contact-info">
-          <p>Telegram: <span class="highlight">@Millercartier</span></p>
-          <p>WhatsApp: <span class="highlight">+856 20 97 177 888</span></p>
-        </div>
+      <div class="form-row">
+        <input v-model="form.code" placeholder="验证码" />
+        <button type="button" class="code-btn" :disabled="sending || countdown > 0" @click="sendCode">
+          {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
+        </button>
       </div>
 
-      <el-button class="back-btn" type="primary" @click="$router.push('/login')" plain>
-        返回登录
-      </el-button>
-    </el-card>
+      <div class="form-group">
+        <input v-model="form.new_password" type="password" placeholder="新密码（至少8位）" />
+      </div>
+
+      <button class="submit-btn" :disabled="loading" @click="submitReset">{{ loading ? '提交中...' : '确认重置' }}</button>
+      <button class="back-btn" @click="$router.push('/login')">返回登录</button>
+    </div>
   </div>
 </template>
 
-<script setup>
-import { Lock } from '@element-plus/icons-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { requestPasswordReset, resetPassword } from '@/api/auth'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+const sending = ref(false)
+const loading = ref(false)
+const countdown = ref(0)
+let timer: number | null = null
+
+const form = ref({
+  email: '',
+  code: '',
+  new_password: '',
+})
+
+const startCountdown = () => {
+  countdown.value = 60
+  if (timer) window.clearInterval(timer)
+  timer = window.setInterval(() => {
+    countdown.value -= 1
+    if (countdown.value <= 0 && timer) {
+      window.clearInterval(timer)
+      timer = null
+    }
+  }, 1000)
+}
+
+const sendCode = async () => {
+  if (!form.value.email) return alert('请输入邮箱')
+  sending.value = true
+  try {
+    const res = await requestPasswordReset({ email: form.value.email })
+    if (res.preview_code) {
+      alert(`验证码已发送: ${res.preview_code}`)
+    } else {
+      alert('验证码已发送，请查收邮箱')
+    }
+    startCountdown()
+  } catch (err: any) {
+    alert(err?.response?.data?.error || '发送失败')
+  } finally {
+    sending.value = false
+  }
+}
+
+const submitReset = async () => {
+  if (!form.value.email || !form.value.code || !form.value.new_password) {
+    return alert('请填写完整信息')
+  }
+  loading.value = true
+  try {
+    await resetPassword(form.value)
+    alert('密码已重置，请重新登录')
+    router.push('/login')
+  } catch (err: any) {
+    alert(err?.response?.data?.error || '重置失败')
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -33,50 +95,58 @@ import { Lock } from '@element-plus/icons-vue'
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #f5f7fa;
+  background: #f5f7fa;
 }
-
 .fp-box {
   width: 100%;
-  max-width: 400px;
-  text-align: center;
+  max-width: 420px;
+  background: #fff;
   border-radius: 12px;
-  padding: 20px;
+  padding: 24px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
 }
-
-.header {
-  margin-bottom: 24px;
+h2 {
+  margin: 0;
+  color: #111;
 }
-
-.header h2 {
-  margin-top: 12px;
-  color: #303133;
-  font-size: 22px;
+.hint {
+  margin: 8px 0 16px;
+  color: #666;
 }
-
-.content {
-  color: #606266;
-  line-height: 1.6;
-  margin-bottom: 30px;
+.form-group,
+.form-row {
+  margin-bottom: 12px;
 }
-
-.contact-info {
-  margin-top: 20px;
-  padding: 15px;
-  background: #ecf5ff;
+.form-group input,
+.form-row input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e5e5e5;
   border-radius: 8px;
-  text-align: left;
+  box-sizing: border-box;
 }
-
-.highlight {
-  color: #409eff;
-  font-weight: bold;
-  user-select: all;
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 132px;
+  gap: 8px;
 }
-
+.code-btn,
+.submit-btn,
 .back-btn {
   width: 100%;
-  height: 45px;
-  font-size: 16px;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+}
+.code-btn,
+.back-btn {
+  background: #f2f2f2;
+  color: #111;
+}
+.submit-btn {
+  background: #000;
+  color: #fff;
+  margin-bottom: 8px;
 }
 </style>
