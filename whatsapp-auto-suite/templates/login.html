@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<h2>登录</h2>
+<form method="post">
+    <div><input name="username" placeholder="用户名" required></div>
+    <div><input name="password" type="password" placeholder="密码" required></div>
+    <button type="submit">登录</button>
+    <p><a href="{{ url_for('auth.register') }}">没有账号？注册</a></p>
+    <p><a href="{{ url_for('index') }}">返回首页</a></p>
+</form>
+{% endblock %}

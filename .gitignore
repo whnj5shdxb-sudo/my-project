@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environments
+.venv/
+**/.venv/
+venv/
+
+# Node
+node_modules/
+whatsapp-auto-suite/node_modules/
+whatsapp-auto-suite/frontend/node_modules/
+
+# Build artifacts
+dist/
+frontend/dist/
+*.log
+
+# Editor/OS
+.vscode/
+.DS_Store
+
+# Testing
+.pytest_cache/
+
+# Misc
+.git.corrupt/

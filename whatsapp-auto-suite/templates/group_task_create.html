@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}创建拉群任务{% endblock %}
+{% block content %}
+<h2>创建拉群任务</h2>
+<form id="create-task">
+    <input name="name" placeholder="任务名称" required />
+    <button type="submit">创建</button>
+</form>
+<script>
+    document.getElementById('create-task').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = e.target.name.value;
+        const res = await fetch('/group-tasks/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+        const data = await res.json();
+        alert(JSON.stringify(data));
+    });
+</script>
+{% endblock %}

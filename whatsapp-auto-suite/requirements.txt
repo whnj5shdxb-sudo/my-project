@@ -1,0 +1,15 @@
+Flask==3.0.2
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.7
+python-dotenv==1.0.1
+celery==5.3.6
+gunicorn==21.2.0
+redis==5.0.1
+PyJWT==2.8.0
+Flask-SocketIO==5.3.6
+eventlet==0.35.2
+psycopg2-binary==2.9.9
+Flask-Cors==4.0.0
+sentry-sdk==1.40.3
+prometheus-client==0.20.0
+requests==2.31.0

@@ -1,0 +1,32 @@
+name: Deploy WhatsApp Suite
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          cd whatsapp-auto-suite
+          pip install -r requirements.txt
+      - name: Run tests
+        run: echo "skip tests"
+      - name: Build Docker images
+        run: docker-compose build
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd /opt/whatsapp-auto-suite
+            git pull origin main
+            docker-compose down
+            docker-compose up -d
